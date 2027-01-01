@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Digit Face — any photograph, drawn in characters</title>
+<meta name="description" content="Load any photograph and watch it become a warm, monochrome portrait drawn in thousands of tiny characters, gathering from dust and slowly moving closer.">
+<meta name="theme-color" content="#070605">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23070605'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-style='italic' font-size='44' text-anchor='middle' fill='%23e9c290'%3E@%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="fontCss" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+  :root {
+    --ink: #070605;
+    --cream: #efe4cf;
+    --cream-dim: #b9ab93;
+    --mute: #7c7160;
+    --line: rgba(239, 228, 207, .15);
+    --line-strong: rgba(239, 228, 207, .34);
+    --amber: #d39a5c;
+    --amber-hi: #f0c48c;
+    --serif: "Instrument Serif", "Iowan Old Style", Georgia, "Times New Roman", serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--cream);
+    font-family: var(--mono);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior: none;
+  }
+  ::selection { background: var(--amber); color: #14100b; }
+  button { font-family: inherit; }
+
+  /* ---------- stage ---------- */
+  #stage {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0;
+    width: 100vw; height: 100vh; height: 100dvh;
+    display: block; z-index: 0;
+    background: var(--ink);
+    touch-action: none;
+  }
+  .frame {
+    position: fixed; top: 11px; right: 11px; bottom: 11px; left: 11px; inset: 11px;
+    border: 1px solid rgba(239, 228, 207, .10);
+    pointer-events: none; z-index: 5;
+  }
+  .grain {
+    position: fixed; top: -30%; right: -30%; bottom: -30%; left: -30%; inset: -30%;
+    z-index: 6; pointer-events: none;
+    opacity: .06; mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+    animation: grain 1.35s steps(4) infinite;
+    will-change: transform;
+  }
+  @keyframes grain {
+    0%   { transform: translate(0, 0); }
+    25%  { transform: translate(-2.4%, 1.6%); }
+    50%  { transform: translate(2.1%, -2.4%); }
+    75%  { transform: translate(-1.6%, -1.4%); }
+    100% { transform: translate(1.6%, 2%); }
+  }
+
+  /* ---------- brand ---------- */
+  .brand {
+    font-weight: 500; font-size: 11.5px; letter-spacing: .3em;
+    color: var(--cream); white-space: nowrap; text-transform: uppercase;
+  }
+  .brand i { font-style: normal; color: var(--amber); padding: 0 .12em; }
+  .brand.small { font-size: 10.5px; letter-spacing: .26em; }
+
+  /* ---------- landing ---------- */
+  .landing {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 4;
+    display: grid; grid-template-rows: auto 1fr auto;
+    padding: clamp(22px, 3.4vw, 48px);
+    padding-top: clamp(24px, 3.6vw, 52px);
+    transition: opacity .65s ease, visibility .65s;
+  }
+  body.viewing .landing { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  .top {
+    display: flex; justify-content: space-between; align-items: center; gap: 18px;
+    padding-bottom: 15px; border-bottom: 1px solid var(--line);
+  }
+  .top-meta {
+    display: flex; gap: 28px;
+    font-size: 10px; letter-spacing: .24em; color: var(--mute);
+    text-transform: uppercase; white-space: nowrap;
+  }
+
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, .62fr);
+    align-items: center; column-gap: clamp(28px, 6vw, 100px);
+    padding: clamp(14px, 3.2vh, 40px) 0; min-height: 0;
+  }
+  .hero-copy { max-width: 980px; }
+  .eyebrow {
+    display: flex; align-items: center; gap: 12px;
+    margin: 0 0 clamp(14px, 2.6vh, 30px);
+    font-size: 10.5px; font-weight: 500; letter-spacing: .24em;
+    color: var(--amber); text-transform: uppercase;
+  }
+  .eyebrow::before { content: ""; width: 30px; height: 1px; background: currentColor; opacity: .75; flex: none; }
+  h1 {
+    margin: 0; font-family: var(--serif); font-weight: 400;
+    font-size: clamp(3rem, 7.4vw, 8.4rem);
+    line-height: .93; letter-spacing: -.012em; color: var(--cream);
+  }
+  h1 em {
+    display: block; font-style: italic; font-weight: 400;
+    color: var(--amber-hi);
+    padding-left: clamp(0px, 3.4vw, 64px);
+    margin-top: .02em;
+  }
+  .lede {
+    margin: clamp(18px, 3vh, 32px) 0 0; max-width: 38ch;
+    font-family: var(--serif); font-size: clamp(1.2rem, 1.6vw, 1.65rem);
+    line-height: 1.32; color: var(--cream-dim);
+  }
+  .actions {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 16px 26px;
+    margin-top: clamp(22px, 4vh, 42px);
+  }
+  .btn-primary {
+    appearance: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 14px;
+    padding: 17px 24px 16px 26px;
+    background: var(--cream); color: #16110b;
+    border: 1px solid var(--cream); border-radius: 0;
+    font: 500 11px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase;
+    transition: background .25s ease, color .25s ease, gap .25s ease;
+  }
+  .btn-primary:hover { background: transparent; color: var(--cream); gap: 19px; }
+  .btn-line {
+    appearance: none; cursor: pointer; background: transparent; border: 0;
+    border-bottom: 1px solid var(--line-strong); padding: 3px 0 4px;
+    color: var(--cream-dim); font: 500 10.5px/1 var(--mono);
+    letter-spacing: .18em; text-transform: uppercase; white-space: nowrap;
+    transition: color .2s ease, border-color .2s ease;
+  }
+  .btn-line:hover { color: var(--amber-hi); border-color: var(--amber); }
+  .btn-line span { display: inline-block; transition: transform .2s ease; }
+  .btn-line:hover span { transform: translateX(3px); }
+  .btn-primary:focus-visible, .btn-ghost:focus-visible, .dock-btn:focus-visible, .btn-line:focus-visible {
+    outline: 2px solid var(--amber-hi); outline-offset: 3px;
+  }
+  .hint {
+    margin: 0; font-size: 10px; letter-spacing: .16em; line-height: 2;
+    text-transform: uppercase; color: var(--mute);
+  }
+  /* The file input stays rendered (never display:none): phone browsers, Safari and
+     in-app WebViews only treat a rendered input as a real control. The visible
+     buttons below are <label for="fileInput"> so a tap opens the picker natively. */
+  #fileInput {
+    position: fixed; top: 0; left: 0; width: 1px; height: 1px;
+    opacity: 0; overflow: hidden; pointer-events: none; z-index: -1;
+  }
+  .btn-primary, .btn-ghost { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  kbd {
+    font: inherit; color: var(--cream-dim);
+    border: 1px solid var(--line-strong); padding: 1px 5px; margin: 0 1px;
+  }
+
+  .specimen {
+    justify-self: end; width: 100%; max-width: 330px;
+    padding: 20px 20px 16px;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(239, 228, 207, .045), rgba(239, 228, 207, .012));
+    display: flex; flex-direction: column; gap: 18px; position: relative;
+  }
+  .specimen::before, .specimen::after {
+    content: ""; position: absolute; width: 9px; height: 9px;
+    border-color: var(--amber); border-style: solid; opacity: .85;
+  }
+  .specimen::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+  .specimen::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+  .spec-head, .spec-foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    font-size: 9px; letter-spacing: .2em; color: var(--mute); text-transform: uppercase;
+  }
+  .spec-glyphs {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 16px 2px;
+    font-family: var(--mono); font-weight: 500;
+    font-size: clamp(18px, 1.9vw, 23px);
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  }
+  .spec-note { margin: 0; font-size: 11.5px; line-height: 1.85; letter-spacing: .02em; color: var(--cream-dim); }
+
+  .bottom {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 24px;
+    padding-top: 16px; border-top: 1px solid var(--line);
+  }
+  .poem {
+    margin: 0; font-size: 10.5px; line-height: 1.95; letter-spacing: .08em;
+    color: var(--mute); white-space: pre-line;
+  }
+  .poem b { font-weight: 400; color: var(--amber); margin-left: .7em; letter-spacing: 0; }
+  .bottom-meta {
+    margin: 0; text-align: right; font-size: 9.5px; line-height: 2;
+    letter-spacing: .22em; color: var(--mute); text-transform: uppercase; white-space: nowrap;
+  }
+
+  /* ---------- viewer chrome ---------- */
+  .viewer {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 4; pointer-events: none;
+    opacity: 0; visibility: hidden;
+    transition: opacity .8s ease .1s, visibility .8s ease .1s;
+  }
+  body.viewing .viewer { opacity: 1; visibility: visible; }
+
+  .v-top {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    padding: clamp(14px, 2.2vw, 26px) clamp(16px, 2.4vw, 30px);
+    background: linear-gradient(180deg, rgba(7, 6, 5, .82), rgba(7, 6, 5, 0));
+    pointer-events: auto;
+  }
+  .v-id {
+    display: flex; align-items: center; gap: 14px; min-width: 0;
+    font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--cream-dim);
+  }
+  .v-file {
+    color: var(--mute); border-left: 1px solid var(--line-strong); padding-left: 14px;
+    font-size: 11px; letter-spacing: .08em; text-transform: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 34vw;
+  }
+  .btn-ghost {
+    appearance: none; cursor: pointer; flex: none;
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 11px 16px 10px;
+    background: rgba(7, 6, 5, .4); color: var(--cream);
+    border: 1px solid var(--line-strong); border-radius: 0;
+    font: 500 10.5px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase;
+    transition: background .25s ease, color .25s ease, border-color .25s ease;
+  }
+  .btn-ghost:hover { background: var(--cream); color: #16110b; border-color: var(--cream); }
+
+  .v-shade {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 150px;
+    background: linear-gradient(0deg, rgba(7, 6, 5, .88), rgba(7, 6, 5, 0));
+    pointer-events: none;
+  }
+
+  .dock {
+    position: absolute; left: 50%; bottom: clamp(14px, 2.6vh, 26px);
+    transform: translateX(-50%);
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 0 2px; padding: 6px;
+    width: max-content; max-width: calc(100vw - 24px);
+    background: rgba(10, 8, 6, .74);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    pointer-events: auto;
+  }
+  .dock-btn {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 12px;
+    color: var(--cream); font: 500 10px/1 var(--mono);
+    letter-spacing: .18em; text-transform: uppercase; white-space: nowrap;
+    transition: color .2s ease, background .2s ease;
+  }
+  .dock-btn:hover:not(:disabled) { color: var(--amber-hi); background: rgba(239, 228, 207, .06); }
+  .dock-btn:disabled { opacity: .32; cursor: default; }
+  .dock-sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 6px; flex: none; }
+
+  .switch {
+    display: flex; align-items: center; gap: 9px; cursor: pointer; user-select: none;
+    padding: 8px 10px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--cream-dim); white-space: nowrap;
+  }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch .track {
+    width: 26px; height: 14px; border: 1px solid var(--line-strong); border-radius: 999px;
+    position: relative; flex: none; transition: background .2s ease, border-color .2s ease;
+  }
+  .switch .track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--cream-dim); transition: transform .22s ease, background .2s ease;
+  }
+  .switch input:checked + .track { background: rgba(211, 154, 92, .28); border-color: var(--amber); }
+  .switch input:checked + .track::after { transform: translateX(12px); background: var(--amber-hi); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--amber-hi); outline-offset: 3px; }
+
+  /* ---------- studio panel ---------- */
+  .v-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .btn-ghost.is-on { background: var(--cream); color: #16110b; border-color: var(--cream); }
+
+  .panel {
+    position: fixed; top: 80px; right: 20px; bottom: 96px;
+    width: 336px; max-width: calc(100vw - 24px);
+    display: flex; flex-direction: column;
+    background: rgba(11, 9, 7, .9);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    pointer-events: auto;
+    opacity: 0; visibility: hidden; transform: translateX(18px);
+    transition: opacity .28s ease, transform .28s ease, visibility 0s linear .28s;
+    z-index: 6;
+  }
+  /* visibility flips immediately when opening so the panel can take focus at once */
+  .panel.is-open { opacity: 1; visibility: visible; transform: translateX(0); transition: opacity .28s ease, transform .28s ease, visibility 0s; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 8px 0 10px; border-bottom: 1px solid var(--line); flex: none;
+  }
+  .panel-tabs { display: flex; gap: 2px; }
+  .panel-tab {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    padding: 10px 10px 11px; margin-bottom: -1px;
+    color: var(--mute); font: 500 10px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase;
+    border-bottom: 1px solid transparent;
+    transition: color .2s ease, border-color .2s ease;
+  }
+  .panel-tab:hover { color: var(--cream); }
+  .panel-tab.is-on { color: var(--amber-hi); border-bottom-color: var(--amber); }
+  .panel-close {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    color: var(--cream-dim); font: 400 18px/1 var(--mono); padding: 6px 8px;
+  }
+  .panel-close:hover { color: var(--cream); }
+  .panel-tab:focus-visible, .panel-close:focus-visible, .style-card:focus-visible,
+  .motion-card:focus-visible {
+    outline: 2px solid var(--amber-hi); outline-offset: 2px;
+  }
+  .panel-body {
+    overflow-y: auto; padding: 14px 14px 16px;
+    scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  }
+  .panel-body::-webkit-scrollbar { width: 6px; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--line-strong); }
+  .panel-note { margin: 0 0 12px; font-size: 10.5px; line-height: 1.75; letter-spacing: .02em; color: var(--cream-dim); }
+  .panel-note b { color: var(--cream); font-weight: 500; }
+
+  .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .style-card {
+    appearance: none; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; gap: 7px;
+    padding: 11px 11px 10px;
+    background: rgba(239, 228, 207, .025);
+    border: 1px solid var(--line); border-radius: 0; color: var(--cream);
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .style-card:hover { border-color: var(--line-strong); background: rgba(239, 228, 207, .05); }
+  .style-card.is-on { border-color: var(--amber); background: rgba(211, 154, 92, .1); }
+  .style-ico { width: 24px; height: 24px; display: block; color: var(--cream-dim); }
+  .style-card.is-on .style-ico { color: var(--amber-hi); }
+  .style-name { font: 500 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cream); }
+  .style-card.is-on .style-name { color: var(--amber-hi); }
+  .style-desc { font-size: 9.5px; line-height: 1.55; color: var(--mute); }
+
+  .motion-list { display: flex; flex-direction: column; gap: 8px; }
+  .motion-card {
+    appearance: none; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 12px;
+    background: rgba(239, 228, 207, .025);
+    border: 1px solid var(--line); border-radius: 0; color: var(--cream);
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .motion-card:hover { border-color: var(--line-strong); background: rgba(239, 228, 207, .05); }
+  .motion-card.is-on { border-color: var(--amber); background: rgba(211, 154, 92, .1); }
+  .motion-ico { width: 22px; height: 22px; flex: none; color: var(--cream-dim); }
+  .motion-card.is-on .motion-ico { color: var(--amber-hi); }
+  .motion-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .motion-name { font: 500 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cream); }
+  .motion-card.is-on .motion-name { color: var(--amber-hi); }
+  .motion-desc { font-size: 9.5px; line-height: 1.5; color: var(--mute); }
+
+  .slider {
+    display: flex; align-items: center; gap: 9px;
+    padding: 6px 10px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--cream-dim); white-space: nowrap;
+  }
+  .slider output { color: var(--amber-hi); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 86px; height: 18px; background: transparent; cursor: pointer; margin: 0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--line-strong); }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--amber-hi); border: 0; margin-top: -4px;
+  }
+  input[type="range"]::-moz-range-track { height: 1px; background: var(--line-strong); }
+  input[type="range"]::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: var(--amber-hi); border: 0; }
+  input[type="range"]:focus-visible { outline: 1px solid var(--amber-hi); outline-offset: 2px; }
+
+  /* ---------- drop veil / toast ---------- */
+  .dropveil {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 9;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(7, 6, 5, .84);
+    backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px);
+    opacity: 0; visibility: hidden;
+    transition: opacity .22s ease, visibility .22s ease;
+    pointer-events: none;
+  }
+  body.dragging .dropveil { opacity: 1; visibility: visible; }
+  .dv-box {
+    text-align: center; padding: clamp(30px, 6vw, 64px) clamp(34px, 9vw, 120px);
+    border: 1px solid var(--line-strong);
+    box-shadow: inset 0 0 0 1px rgba(240, 196, 140, .08);
+  }
+  .dv-big {
+    margin: 0 0 10px; font-family: var(--serif); font-style: italic; font-weight: 400;
+    font-size: clamp(2.6rem, 6vw, 5.2rem); line-height: 1; color: var(--amber-hi);
+  }
+  .dv-small { margin: 0; font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--cream-dim); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 96px; z-index: 12;
+    transform: translate(-50%, 8px);
+    background: var(--cream); color: #16110b;
+    font-size: 11px; letter-spacing: .06em; padding: 11px 16px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s ease, transform .3s ease;
+    max-width: calc(100vw - 32px); text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1060px) {
+    .hero { grid-template-columns: 1fr; }
+    .specimen { display: none; }
+  }
+  @media (max-width: 640px) {
+    .landing { padding: 22px 18px 16px; }
+    .frame { top: 7px; right: 7px; bottom: 7px; left: 7px; inset: 7px; }
+    .hide-sm { display: none; }
+    .top { padding-bottom: 12px; }
+    .top-meta { gap: 0; letter-spacing: .18em; font-size: 9px; }
+    .brand { font-size: 10.5px; letter-spacing: .24em; }
+    h1 { font-size: clamp(2.45rem, 11.6vw, 4.2rem); }
+    h1 em { padding-left: 0; }
+    .eyebrow { font-size: 9px; letter-spacing: .18em; margin-bottom: 16px; }
+    .eyebrow::before { width: 20px; }
+    .lede { max-width: 27ch; font-size: 1.17rem; margin-top: 18px; }
+    .actions { gap: 14px; margin-top: 24px; }
+    .btn-primary { width: 100%; justify-content: space-between; padding: 18px 20px 17px 22px; }
+    .hint { width: 100%; }
+    .poem { font-size: 9.5px; line-height: 1.9; }
+    .bottom-meta { display: none; }
+    .v-top { padding: 14px 14px; }
+    .v-top .brand { display: none; }
+    .v-id { gap: 10px; min-width: 0; }
+    .v-actions { gap: 6px; }
+    .v-file { padding-left: 0; border-left: 0; max-width: 30vw; font-size: 10px; }
+    .btn-ghost { padding: 10px 12px 9px; font-size: 9.5px; letter-spacing: .12em; }
+    .dock { bottom: 12px; width: calc(100vw - 20px); padding: 5px 4px; }
+    .dock-sep { display: none; }
+    .dock-btn { padding: 10px 9px; font-size: 9.5px; letter-spacing: .1em; }
+    .dock-btn .dock-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .switch { padding: 8px 8px; font-size: 9.5px; letter-spacing: .1em; }
+    .panel {
+      top: auto; left: 10px; right: 10px; bottom: 124px;
+      width: auto; max-width: none; max-height: 65vh;
+      transform: translateY(16px);
+    }
+    .panel.is-open { transform: translateY(0); }
+    .slider { padding: 5px 8px; font-size: 9.5px; letter-spacing: .1em; flex: 1 1 44%; }
+    .slider input[type="range"] { flex: 1; width: auto; min-width: 56px; }
+    .toast { bottom: 112px; }
+  }
+  @media (max-height: 660px) {
+    .bottom { display: none; }
+  }
+  @media (max-height: 620px) {
+    .specimen { display: none; }
+    .hero { grid-template-columns: 1fr; }
+    h1 { font-size: clamp(2rem, 9vh, 3.6rem); }
+    .eyebrow { margin-bottom: 10px; }
+    .lede { font-size: 1.05rem; margin-top: 12px; }
+    .actions { margin-top: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .grain { animation: none; }
+    .landing, .viewer, .dropveil { transition: none; }
+  }
+</style>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <canvas id="stage" role="img" aria-label="Portrait drawn in tiny characters"></canvas>
+
+  <div class="frame" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- landing -->
+  <main id="landing" class="landing">
+    <header class="top">
+      <div class="brand">DIGIT<i>—</i>FACE</div>
+      <div class="top-meta">
+        <span>PORTRAIT IN CHARACTERS</span>
+        <span class="hide-sm">WARM MONO — VOL. 01</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">ANY PHOTOGRAPH · TEN THOUSAND MARKS</p>
+        <h1>Any photograph,<br><em>drawn in characters.</em></h1>
+        <p class="lede">Load a face. It breaks into tiny marks, gathers itself together, then moves slowly closer.</p>
+        <div class="actions">
+          <label id="pick" class="btn-primary" for="fileInput" role="button" tabindex="0">
+            <span>Choose a photo</span>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8h11M9.5 4l4 4-4 4"/></svg>
+          </label>
+          <button id="sample" class="btn-line" type="button">Try a sample portrait <span aria-hidden="true">→</span></button>
+          <p class="hint">or drop it anywhere<br>paste with <kbd>Ctrl / ⌘</kbd> <kbd>V</kbd></p>
+        </div>
+      </div>
+
+      <aside class="specimen" aria-label="How the portrait is made">
+        <div class="spec-head"><span>THE METHOD</span><span>№ 01</span></div>
+        <div class="spec-glyphs" id="specGlyphs" aria-hidden="true"></div>
+        <p class="spec-note">Each photograph is cut into a grid. Bright cells get dense marks and warm light; dark cells stay quiet.</p>
+        <div class="spec-foot"><span>JPG · PNG · WEBP · AVIF</span><span>NO UPLOAD</span></div>
+      </aside>
+    </section>
+
+    <footer class="bottom">
+      <p class="poem">one photograph,
+broken into letters,
+put back together —
+a little closer each second.<b>//</b></p>
+      <p class="bottom-meta">NO UPLOAD · NO SERVER<br>EVERYTHING HAPPENS IN YOUR BROWSER</p>
+    </footer>
+  </main>
+
+  <!-- viewer chrome -->
+  <div id="viewer" class="viewer" aria-hidden="true">
+    <header class="v-top">
+      <div class="v-id">
+        <span class="brand small">DIGIT<i>—</i>FACE</span>
+        <span class="v-file" id="fileName"></span>
+      </div>
+      <div class="v-actions">
+        <button id="panelToggle" class="btn-ghost" type="button" aria-expanded="false" aria-controls="panel" title="Open the studio panels (P)">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.5" fill="currentColor" stroke="none"/><circle cx="10.5" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="6.5" cy="11.5" r="1.5" fill="currentColor" stroke="none"/></svg>
+          <span>Panels</span>
+        </button>
+        <label id="newPhoto" class="btn-ghost" for="fileInput" role="button" tabindex="0" title="Choose another photo (N)">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+          <span>New photo</span>
+        </label>
+      </div>
+    </header>
+
+    <div class="v-shade" aria-hidden="true"></div>
+
+    <div class="dock" role="group" aria-label="Portrait controls">
+      <button id="replay" class="dock-btn" type="button" title="Play the formation again (R)" aria-label="Replay formation">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.85"/><path d="M2.6 2.4v2.5H5.1"/></svg>
+        <span class="dock-lbl">Replay</span>
+      </button>
+      <button id="hold" class="dock-btn" type="button" title="Hold or continue the slow zoom (Space)" disabled>
+        <svg id="holdIcon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5.6 3.4v9.2M10.4 3.4v9.2"/></svg>
+        <span id="holdLbl" class="dock-lbl">Pause</span>
+      </button>
+      <button id="save" class="dock-btn" type="button" title="Save the portrait as a PNG (S)" aria-label="Save portrait as PNG" disabled>
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.6v7.6"/><path d="M4.8 7.2 8 10.4l3.2-3.2"/><path d="M2.8 13.2h10.4"/></svg>
+        <span class="dock-lbl">Save</span>
+      </button>
+      <button id="record" class="dock-btn" type="button" title="Record the formation as a WebM video" aria-label="Record video" disabled>
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/></svg>
+        <span class="dock-lbl">Record</span>
+      </button>
+      <button id="compare" class="dock-btn" type="button" title="Compare with the original photo" aria-label="Compare with original" aria-pressed="false" disabled>
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v11"/><path d="M3 5 6.5 8 3 11"/><path d="M13 5 9.5 8 13 11"/></svg>
+        <span class="dock-lbl">Compare</span>
+      </button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <label class="switch" title="Slow push-in after the portrait forms">
+        <input id="zoomToggle" type="checkbox" checked>
+        <span class="track" aria-hidden="true"></span>
+        <span>Auto zoom</span>
+      </label>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <label class="slider" title="How many cells make up the portrait">
+        <span>Detail</span>
+        <input id="detail" type="range" min="15" max="100" value="100" step="1">
+        <output id="detailOut" for="detail">100</output>
+      </label>
+      <label class="slider" title="Raise for deeper blacks and brighter light">
+        <span>Contrast</span>
+        <input id="contrast" type="range" min="0" max="100" value="50" step="1">
+        <output id="contrastOut" for="contrast">50</output>
+      </label>
+    </div>
+
+    <aside id="panel" class="panel" aria-hidden="true" aria-label="Studio panels">
+      <div class="panel-head">
+        <div class="panel-tabs" role="tablist" aria-label="Panels">
+          <button class="panel-tab is-on" type="button" role="tab" data-panel="style" aria-selected="true">Style</button>
+          <button class="panel-tab" type="button" role="tab" data-panel="motion" aria-selected="false">Motion</button>
+          <button class="panel-tab" type="button" role="tab" data-panel="tune" aria-selected="false">Tune</button>
+        </div>
+        <button id="panelClose" class="panel-close" type="button" aria-label="Close panels">×</button>
+      </div>
+      <div class="panel-body">
+        <section class="panel-sec" data-sec="style" role="tabpanel">
+          <p class="panel-note">What the portrait is made of. Pick a material — the dust settles, then takes this shape.</p>
+          <div class="style-grid">
+            <button class="style-card" type="button" data-style="letters" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle" font-family="Georgia, serif" font-size="15" fill="currentColor">Aa</text></svg>
+              <span class="style-name">Letters</span>
+              <span class="style-desc">Tiny characters, sorted by light.</span>
+            </button>
+            <button class="style-card is-on" type="button" data-style="stipple" aria-pressed="true">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4" cy="5" r=".95"/><circle cx="9" cy="4" r=".8"/><circle cx="14" cy="6" r="1"/><circle cx="20" cy="4.4" r=".75"/><circle cx="6" cy="10" r=".8"/><circle cx="11" cy="9" r="1"/><circle cx="16.5" cy="10.5" r=".85"/><circle cx="21" cy="9" r=".7"/><circle cx="4.5" cy="15" r=".9"/><circle cx="10" cy="14" r=".75"/><circle cx="15" cy="16" r="1"/><circle cx="20" cy="14.5" r=".8"/><circle cx="6.5" cy="20" r=".7"/><circle cx="12" cy="20.5" r=".9"/><circle cx="17.5" cy="19" r=".75"/><circle cx="22" cy="20" r=".95"/></svg>
+              <span class="style-name">Stipple</span>
+              <span class="style-desc">Fine film grain, one speck per pixel.</span>
+            </button>
+            <button class="style-card" type="button" data-style="particles" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="3"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="18" r="2.6"/><circle cx="12" cy="18" r="1.8"/><circle cx="18" cy="18" r="2.4"/></svg>
+              <span class="style-name">Particles</span>
+              <span class="style-desc">Beads of warm light, gently spaced.</span>
+            </button>
+            <button class="style-card" type="button" data-style="mosaic" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="5" height="5"/><rect x="9.5" y="3" width="6" height="6"/><rect x="16.5" y="4" width="4" height="4"/><rect x="3" y="9.5" width="6" height="6"/><rect x="10" y="10" width="6.5" height="6.5"/><rect x="17.5" y="10" width="3.5" height="3.5"/><rect x="4" y="16.5" width="4" height="4"/><rect x="9.5" y="17" width="5" height="5"/><rect x="16" y="16" width="5" height="5"/></svg>
+              <span class="style-name">Mosaic</span>
+              <span class="style-desc">Square tiles, like a pixel wall.</span>
+            </button>
+            <button class="style-card" type="button" data-style="lines" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18" stroke-width="1.4"/><path d="M3 12h18" stroke-width="2.8"/><path d="M3 18h18" stroke-width="1.9"/></svg>
+              <span class="style-name">Lines</span>
+              <span class="style-desc">Horizontal strokes, thick and thin.</span>
+            </button>
+            <button class="style-card" type="button" data-style="diamonds" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3 11 7 7 11 3 7z"/><path d="M17 3 21 7 17 11 13 7z"/><path d="M7 13 11 17 7 21 3 17z"/><path d="M17 13 21 17 17 21 13 17z"/></svg>
+              <span class="style-name">Diamonds</span>
+              <span class="style-desc">Small rhombus marks, cut like gems.</span>
+            </button>
+            <button class="style-card" type="button" data-style="stitch" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8M3 7h8"/><path d="M17 3v8M13 7h8"/><path d="M7 13v8M3 17h8"/><path d="M17 13v8M13 17h8"/></svg>
+              <span class="style-name">Stitch</span>
+              <span class="style-desc">Cross-stitch plus marks, hand-sewn.</span>
+            </button>
+            <button class="style-card" type="button" data-style="stars" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2.5 13 9 19.5 11 13 13 11 19.5 9 13 2.5 11 9 9z"/><path d="M19.5 2.8 20.4 5.4 23 6.3 20.4 7.2 19.5 9.8 18.6 7.2 16 6.3 18.6 5.4z" opacity=".75"/></svg>
+              <span class="style-name">Stars</span>
+              <span class="style-desc">Four-point sparkles that grow with light.</span>
+            </button>
+            <button class="style-card" type="button" data-style="rings" aria-pressed="false">
+              <svg class="style-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><ellipse cx="7.5" cy="7.5" rx="4" ry="3.2"/><circle cx="18" cy="6.5" r="2.1"/><ellipse cx="15" cy="15.5" rx="4.4" ry="3.4"/><circle cx="5.5" cy="18.5" r="1.7"/></svg>
+              <span class="style-name">Rings</span>
+              <span class="style-desc">Hollow rings of light, softly woven.</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel-sec" data-sec="motion" role="tabpanel" hidden>
+          <p class="panel-note">How one photo turns into the next. The chosen animation plays when you choose another photo.</p>
+          <div class="motion-list">
+            <button class="motion-card is-on" type="button" data-transition="dust" aria-pressed="true">
+              <svg class="motion-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="6" r="1.2"/><circle cx="11" cy="4" r="1"/><circle cx="17" cy="7" r="1.4"/><circle cx="8" cy="11" r="1.6"/><circle cx="14" cy="12" r="1.2"/><circle cx="19" cy="13" r="1"/><circle cx="5" cy="16" r="1"/><circle cx="10" cy="18" r="1.4"/><circle cx="16" cy="18" r="1.2"/></svg>
+              <span class="motion-txt"><span class="motion-name">Dust</span><span class="motion-desc">The new face gathers from drifting dust.</span></span>
+            </button>
+            <button class="motion-card" type="button" data-transition="fade" aria-pressed="false">
+              <svg class="motion-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="6" fill="currentColor" opacity=".4"/><circle cx="15" cy="12" r="6" fill="currentColor" opacity=".9"/></svg>
+              <span class="motion-txt"><span class="motion-name">Fade</span><span class="motion-desc">One face dissolves softly into the next.</span></span>
+            </button>
+            <button class="motion-card" type="button" data-transition="slide" aria-pressed="false">
+              <svg class="motion-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h13M11 6l6 6-6 6"/><path d="M21 4v16"/></svg>
+              <span class="motion-txt"><span class="motion-name">Slide</span><span class="motion-desc">The new photo pushes the old one out.</span></span>
+            </button>
+            <button class="motion-card" type="button" data-transition="zoom" aria-pressed="false">
+              <svg class="motion-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7.5" y="7.5" width="9" height="9"/><path d="M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5"/></svg>
+              <span class="motion-txt"><span class="motion-name">Zoom</span><span class="motion-desc">The old face rushes past as the new arrives.</span></span>
+            </button>
+            <button class="motion-card" type="button" data-transition="blinds" aria-pressed="false">
+              <svg class="motion-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="18" height="2.4"/><rect x="3" y="8.7" width="18" height="2.4"/><rect x="3" y="13.4" width="18" height="2.4"/><rect x="3" y="18.1" width="18" height="2.4"/></svg>
+              <span class="motion-txt"><span class="motion-name">Blinds</span><span class="motion-desc">Thin strips open to reveal the new photo.</span></span>
+            </button>
+            <button class="motion-card" type="button" data-transition="iris" aria-pressed="false">
+              <svg class="motion-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.6" stroke-dasharray="2.2 2.4"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>
+              <span class="motion-txt"><span class="motion-name">Iris</span><span class="motion-desc">A circle opens from the centre outward.</span></span>
+            </button>
+            <button class="motion-card" type="button" data-transition="tiles" aria-pressed="false">
+              <svg class="motion-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="6" height="6" opacity=".35"/><rect x="10.5" y="3" width="6" height="6" opacity=".7"/><rect x="3" y="10.5" width="6" height="6" opacity=".7"/><rect x="10.5" y="10.5" width="6" height="6"/><rect x="18" y="10.5" width="3" height="6" opacity=".45"/><rect x="10.5" y="18" width="6" height="3" opacity=".45"/></svg>
+              <span class="motion-txt"><span class="motion-name">Tiles</span><span class="motion-desc">Small tiles open one by one across the frame.</span></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel-sec" data-sec="tune" role="tabpanel" hidden>
+          <p class="panel-note">Fine-tune the portrait. Changes re-draw the photo.</p>
+          <label class="slider" style="width:100%;justify-content:space-between;">
+            <span>Exposure</span>
+            <input id="exposure" type="range" min="0" max="100" value="50" step="1">
+            <output id="exposureOut" for="exposure">50</output>
+          </label>
+          <label class="slider" style="width:100%;justify-content:space-between;">
+            <span>Zoom speed</span>
+            <input id="zoomSpeed" type="range" min="0" max="100" value="58" step="1">
+            <output id="zoomSpeedOut" for="zoomSpeed">58</output>
+          </label>
+          <label class="slider" style="width:100%;justify-content:space-between;">
+            <span>Dust</span>
+            <input id="dust" type="range" min="0" max="100" value="60" step="1">
+            <output id="dustOut" for="dust">60</output>
+          </label>
+          <label class="slider" style="width:100%;justify-content:space-between;">
+            <span>Motion</span>
+            <input id="motion" type="checkbox" checked style="width:auto;">
+            <span id="motionLbl" style="color:var(--amber-hi);">On</span>
+          </label>
+          <label class="slider" style="width:100%;justify-content:space-between;">
+            <span>Hover scatter</span>
+            <input id="scatter" type="checkbox" checked style="width:auto;">
+            <span id="scatterLbl" style="color:var(--amber-hi);">On</span>
+          </label>
+          <p class="panel-note" style="margin-top:10px;">Custom characters (optional). Leave empty for the default set.</p>
+          <input id="chars" type="text" placeholder="e.g. ABC 0123 @#" style="width:100%;background:rgba(239,228,207,.04);border:1px solid var(--line-strong);color:var(--cream);padding:8px 10px;font:11px var(--mono);letter-spacing:.06em;">
+          <p class="panel-note" style="margin-top:10px;">Accessibility</p>
+          <label class="switch" title="Disable all motion for accessibility">
+            <input id="reduceMotion" type="checkbox">
+            <span class="track" aria-hidden="true"></span>
+            <span>Reduce motion</span>
+          </label>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- drop veil -->
+  <div id="dropveil" class="dropveil" aria-hidden="true">
+    <div class="dv-box">
+      <p class="dv-big">Let it fall.</p>
+      <p class="dv-small">Release to draw it in characters</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <input id="fileInput" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+
+  <noscript>
+    <p style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#070605;color:#efe4cf;z-index:99;font-family:Georgia,serif;font-size:20px;text-align:center;padding:24px;">
+      Digit Face needs JavaScript to draw your photograph in characters.
+    </p>
+  </noscript>
+
+<script src="vendor/pico.js"></script>
+<script src="vendor/model.js"></script>
+<script src="vendor/landmarks.js"></script>
+<script src="advanced.js"></script>
+<script src="portrait.js"></script>
+<script src="motion.js"></script>
+<script src="studio.js"></script>
+<script src="controls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

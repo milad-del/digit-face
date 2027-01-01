@@ -1,0 +1,13 @@
+{
+  "name": "Digit Face",
+  "short_name": "Digit Face",
+  "description": "Turn any photograph into a portrait drawn in characters.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070605",
+  "theme_color": "#070605",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

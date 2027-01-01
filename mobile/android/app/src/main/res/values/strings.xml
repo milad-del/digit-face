@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Digit Face</string>
+    <string name="title_activity_main">Digit Face</string>
+    <string name="package_name">com.digitface.app</string>
+    <string name="custom_url_scheme">com.digitface.app</string>
+</resources>

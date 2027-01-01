@@ -1,0 +1,21 @@
+{
+  "name": "digit-face-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "sync:web": "node sync-web.mjs",
+    "sync": "node sync-web.mjs && cap sync android",
+    "build:apk": "node sync-web.mjs && cap sync android && node build-apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/assets": "4.0.0"
+  }
+}

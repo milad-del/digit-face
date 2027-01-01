@@ -1,0 +1,16 @@
+{
+  "appId": "com.digitface.app",
+  "appName": "Digit Face",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#070605"
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

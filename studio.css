@@ -1,0 +1,68 @@
+.panel {width: min(376px,calc(100vw - 24px));}
+.panel-tabs {flex:1; justify-content:space-between}
+.panel-tab {padding-inline:6px;letter-spacing:.1em}
+.tools, .settings, .preset-row {display:flex; align-items:center; gap:6px}
+.tools {padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tools button,.preset-row button,.settings button,.panel select,.preset-row input,.settings input[type=file] {
+  color:var(--cream); background:#19140f; border:1px solid var(--line-strong);
+  padding:9px 8px; font:11px var(--mono);min-width:0;cursor:pointer;
+}
+.tools button {flex:1}
+.tools button:disabled {opacity:.4;cursor:default}
+.tools button:enabled:hover,.preset-row button:hover,.settings button:hover {border-color:var(--amber-hi)}
+.settings {flex-direction:column; align-items:stretch; margin:0 0 16px}
+.settings label {display:flex;align-items:center;justify-content:space-between;gap:8px;
+  color:var(--cream);font:11px/1.45 var(--mono);min-height:34px}
+.settings input[type=checkbox] {accent-color:var(--amber);width:18px;height:18px}
+.settings input[type=range] {flex:1;min-width:45px}
+.settings output {min-width:42px;color:var(--amber-hi);text-align:right}
+.settings audio {width:100%;height:36px}
+.settings h3 {font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.16em;
+  color:var(--amber-hi);margin:14px 0 4px;border-top:1px solid var(--line);padding-top:14px}
+.preset-row input,.preset-row select {flex:1}
+.panel .style-card {min-width:0}
+.style-card canvas {width:100%;height:82px;object-fit:contain;background:#070605}
+.style-card:has(canvas) .style-ico {display:none}
+.panel-body {overscroll-behavior:contain;scrollbar-gutter:stable}
+#faceStatus {color:var(--amber-hi)}
+body.clean .v-top,body.clean .dock,body.clean .panel.is-open {visibility:hidden;pointer-events:none}
+#exitClean {display:none}
+body.clean #exitClean {display:block;position:fixed;right:12px;top:12px;z-index:12;pointer-events:auto}
+@media(max-width:640px) {
+  .panel {width:auto;max-height:min(64dvh,calc(100dvh - 134px));}
+  .panel-tab {padding-inline:3px;font-size:9px}
+  .settings label,.tools button,.preset-row button {min-height:40px}
+  .style-card .style-name {letter-spacing:.08em}
+  .panel input[type=text] {font-size:16px!important}
+}
+@media(max-height:500px) {
+  .panel {top:6px;bottom:6px;max-height:none;z-index:15}
+}
+body.clean .v-shade,body.clean .frame {display:none}
+.tools button {white-space:nowrap;padding-inline:4px}
+.tools #full {flex:1.5}
+.settings input[type=checkbox] {appearance:none;border:1px solid var(--line-strong);background:#19140f;cursor:pointer}
+.settings input[type=checkbox]:checked {background:var(--amber-hi);box-shadow:inset 0 0 0 4px #19140f}
+.settings input[type=file]::file-selector-button {color:var(--amber-hi);background:none;border:0;border-right:1px solid var(--line-strong);margin-right:10px;padding:2px 10px 2px 0;cursor:pointer}
+.settings h3:first-child {margin-top:0;border-top:0;padding-top:2px}
+@media(max-width:640px) and (min-height:501px) {
+  body.editing:not(.clean) .panel {max-height:46dvh;bottom:120px}
+  body.editing:not(.clean) #stage {transform:translateY(-26dvh) scale(.53)}
+  .tools {padding:6px 9px;gap:4px}
+  .tools button {min-height:34px;font-size:10px}
+  .panel-body {padding:10px}
+}
+@media(min-width:641px) and (max-width:1150px) {
+  body.editing:not(.clean) #stage {transform:translateX(-18vw) scale(.68)}
+}
+@media(max-height:650px) and (min-height:501px) and (max-width:640px) {
+  body.editing:not(.clean) .panel {max-height:42dvh}
+  body.editing:not(.clean) #stage {transform:translateY(-26dvh) scale(.36)}
+}
+.settings [hidden]{display:none}
+#advancedTools{padding:8px 10px 12px;background:#d39a5c0a;border:1px solid var(--line)}
+.blendEnds{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--mute)}
+#faceList{display:flex;gap:6px;flex-wrap:wrap}
+#faceList button{display:grid;place-items:center;gap:4px;padding:5px;min-width:48px}
+#faceList [aria-pressed=true]{border-color:var(--amber-hi);color:var(--amber-hi)}
+#faceList canvas{width:42px;height:42px}

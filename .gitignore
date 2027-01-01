@@ -1,0 +1,23 @@
+# dependencies and generated mobile files
+mobile/node_modules/
+mobile/www/
+mobile/build.log
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+
+# signing secrets — never commit
+mobile/keystore.properties
+mobile/keystore/
+*.jks
+*.keystore
+
+# personal working artifacts (photos, QA renders)
+artifacts/
+
+# misc
+*.log
+.DS_Store
+Thumbs.db

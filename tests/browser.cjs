@@ -1,0 +1,90 @@
+const {chromium}=require('playwright-core');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true});
+ try {
+ const page=await browser.newPage({viewport:{width:1100,height:760},acceptDownloads:true});
+ const errors=[];
+ page.on('pageerror',e=>errors.push(String(e)));
+ await page.addInitScript(()=>{window.workerCount=0;window.Worker=class extends Worker{constructor(...args){super(...args);window.workerCount++}}});
+ await page.route('https://**',route=>route.abort());
+ page.setDefaultTimeout(15000);
+ await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href,{waitUntil:'domcontentloaded',timeout:30000});
+ await page.click('#sample');
+ await page.waitForSelector('#viewer[aria-hidden=false]');
+ await page.click('#panelToggle');
+ await page.waitForSelector('[data-style=custom] canvas',{state:'attached'});
+ await page.waitForTimeout(600);
+ if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/style.png'});
+ await page.click('[data-panel=tune]');
+ // advanced (the default engine) maps faces in a local worker on load, no toggle needed
+ await page.waitForFunction(()=>document.querySelector('#faceStatus').textContent.includes('detected'));
+ assert.equal(await page.textContent('#faceStatus'),'1 detected · Auto keeps all faces in view');
+ assert.equal(await page.evaluate(()=>window.workerCount),1);
+ await page.waitForSelector('#faceList canvas',{state:'attached'});
+ await page.click('#smart');
+ await page.selectOption('#background','blur');
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForTimeout(550);
+ if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/tune.png'});
+ await page.click('[data-panel=motion]');
+ await page.click('#depth');
+ await page.click('#wave');
+ await page.waitForTimeout(500);
+ if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/motion.png'});
+ // A nonmusical audio test signal verifies local playback and analysis.
+ const wav=Buffer.alloc(44+16000);
+ wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
+ wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
+ wav.writeUInt32LE(8000,24); wav.writeUInt32LE(16000,28); wav.writeUInt16LE(2,32);
+ wav.writeUInt16LE(16,34); wav.write('data',36); wav.writeUInt32LE(16000,40);
+ for(let i=0;i<8000;i++) wav.writeInt16LE(Math.round(4000*Math.sin(i*Math.PI/40)),44+i*2);
+ await page.setInputFiles('#song',{name:'test.wav',mimeType:'audio/wav',buffer:wav});
+ await page.evaluate(async()=>{const a=document.querySelector('#player');a.muted=true;await a.play()});
+ await page.waitForFunction(()=>document.querySelector('#player').currentTime>0.15);
+ await page.click('#explode');
+ await page.waitForTimeout(2600);
+ await page.mouse.click(190,330);
+ await page.waitForTimeout(600);
+ await page.click('#panelToggle');
+ await page.click('#full');
+ await page.click('#exitClean');
+ await page.waitForTimeout(300);
+ await page.click('#panelClose');
+ const download=page.waitForEvent('download',{timeout:15000});
+ await page.click('#record');
+ const video=await download;
+ assert.match(video.suggestedFilename(),/\.webm$/);
+ assert.ok(require('node:fs').statSync(await video.path()).size>1000);
+ await page.click('#panelToggle');
+ await page.click('[data-panel=motion]');
+ await page.click('[data-transition=morph]');
+ await page.click('#panelClose');
+ const image=await page.evaluate(()=>{
+   const c=document.createElement('canvas');
+   c.width=320; c.height=240;
+   const g=c.getContext('2d');
+   const gradient=g.createLinearGradient(0,0,320,240);
+   gradient.addColorStop(0,'black'); gradient.addColorStop(1,'white');
+   g.fillStyle=gradient; g.fillRect(0,0,320,240);
+   return c.toDataURL().split(',')[1];
+ });
+ await page.setInputFiles('#fileInput',{name:'gradient.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+ await page.waitForFunction(()=>document.getElementById('fileName').textContent==='gradient.png');
+ await page.waitForFunction(()=>!document.getElementById('hold').disabled);
+ assert.match(await page.textContent('#faceStatus'),/No face/);
+ const touch=(type,id,x)=>page.dispatchEvent('#stage',type,{pointerType:'touch',pointerId:id,clientX:x,clientY:300,button:0});
+ await touch('pointerdown',1,110);
+ await touch('pointerdown',2,210);
+ await touch('pointermove',2,245);
+ await touch('pointerup',1,110);
+ await touch('pointerup',2,245);
+ assert.equal(await page.textContent('#holdLbl'),'Resume');
+ assert.deepEqual(errors,[]);
+ console.log('Browser interaction checks passed');
+ } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+
